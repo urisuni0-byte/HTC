@@ -7,11 +7,12 @@
 //261117 LED AUTO 감지 기준 20.0g ON / 18.0g OFF
 //261123 에러일때도 무게 송신
 //261123 전원 투입 영점 범위 검사 끔 (ZERO_ERR_CHECK 0)
+//261123 스테이션 LED 1ST(PD5) <-> 3ST(PD3) 포트 교체
 
 #ifndef DEFINE_H_
 #define DEFINE_H_
 
-#define			FW_VERSION			104		//v1.04
+#define			FW_VERSION			105		//v1.05
 
 //================================================================
 // 포트 (회로도 SVROCB_V1 기준)
@@ -20,7 +21,7 @@
 // PC5              : STATE LED D1  (LOW = ON)
 // PD0 / PD1        : RS485_RxD / RS485_TxD  (MAX485 RO / DI)
 // PD2              : RS485_Drive (MAX485 DE,/RE)  HIGH = 송신
-// PD3,PD4,PD5,PD6,PD7 : L/C_1ST ~ L/C_5ST LED D2~D6 (LOW = ON)
+// PD5,PD4,PD3,PD6,PD7 : L/C_1ST ~ L/C_5ST LED (LOW = ON)  * 1ST = PD5 , 3ST = PD3 (교체)
 // PB0~PB2          : COM_ID_1~3 (DIP S/W J10, ON = LOW, 외부 10K 풀업)
 // SW2 (Tact)       : /RESET 에 연결 -> 누르면 리셋 (전원 투입 영점 다시 실행)
 
@@ -29,12 +30,12 @@
 #define			LED_OFF				(PORTC |=  (1<<PC5))
 
 //스테이션 LED (D2~D6)
-#define			ST1_LED_ON			(PORTD &= ~(1<<PD3))
-#define			ST1_LED_OFF			(PORTD |=  (1<<PD3))
+#define			ST1_LED_ON			(PORTD &= ~(1<<PD5))	//261123 1ST <-> 3ST 포트 교체
+#define			ST1_LED_OFF			(PORTD |=  (1<<PD5))
 #define			ST2_LED_ON			(PORTD &= ~(1<<PD4))
 #define			ST2_LED_OFF			(PORTD |=  (1<<PD4))
-#define			ST3_LED_ON			(PORTD &= ~(1<<PD5))
-#define			ST3_LED_OFF			(PORTD |=  (1<<PD5))
+#define			ST3_LED_ON			(PORTD &= ~(1<<PD3))	//261123 1ST <-> 3ST 포트 교체
+#define			ST3_LED_OFF			(PORTD |=  (1<<PD3))
 #define			ST4_LED_ON			(PORTD &= ~(1<<PD6))
 #define			ST4_LED_OFF			(PORTD |=  (1<<PD6))
 #define			ST5_LED_ON			(PORTD &= ~(1<<PD7))

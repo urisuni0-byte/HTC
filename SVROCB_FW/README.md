@@ -18,7 +18,7 @@
 | L/C_ADC1~5 | PC0~PC4 (ADC0~4) | INA155 ×50 (R 0Ω 실장) → MCP6242 ×11 |
 | AREF | DC5V 직결 | ADMUX REFS=00 (외부 AREF)로 사용 |
 | STATE LED D1 | PC5 | LOW = ON |
-| L/C_1ST~5ST LED D2~D6 | PD3, PD4, PD5, PD6, PD7 | LOW = ON |
+| L/C_1ST~5ST LED | **1ST = PD5**, 2ST = PD4, **3ST = PD3**, 4ST = PD6, 5ST = PD7 (1ST와 3ST 포트 교체) | LOW = ON |
 | RS485 RxD / TxD | PD0 / PD1 | MAX485 RO / DI |
 | RS485_Drive (DE,/RE) | PD2 | HIGH = 송신 |
 | COM_ID_1~3 (DIP J10) | PB0~PB2 | ON = LOW, ID = 0~7 |
@@ -59,7 +59,7 @@
 | 6 | 에러: bit0~4 센서 이상, bit8~12 과부하(120.0g 이상) | R |
 | 7 | 보드 ID (DIP 0~7) | R |
 | 8 | CH1의 로드셀 번호 (ID0 → 1, ID1 → 6) | R |
-| 9 | FW 버전 (104 = v1.04) | R |
+| 9 | FW 버전 (105 = v1.05) | R |
 | 10~14 | raw CH1~5 (0~51150) | R |
 | 15 | 영점 에러 bit0~4 (전원 투입 영점이 저장값과 ±5.0g 넘게 다름) | R |
 | 20 | LED_MODE 0=AUTO, 1=MANUAL (저장) | R/W |
