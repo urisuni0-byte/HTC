@@ -15,6 +15,8 @@
 //2단 앰프 R2=R6=30K (x30) 에 맞춰 초기 스팬 변경 (실측 31.0mV/g)
 //261117  v1.02
 //LED AUTO : 무게 20.0g 이상 ON , 18.0g 미만 OFF (기존 5.0g / 3.0g)
+//261123  v1.03
+//영점 에러 , 센서 이상 일때도 무게 측정값 송신 (기존 0)
 
 #define F_CPU 16000000UL
 
@@ -66,7 +68,7 @@ int32_t  lSpan[CH_NUM]={0,};		//100.0g 일때 raw 변화량
 int16_t  iWeight[CH_NUM]={0,};		//무게 0.1g
 uint8_t  bErrCnt[CH_NUM]={0,};
 uint8_t  bSensorErr=0;				//bit0~4 센서 이상
-uint8_t  bZeroErr=0;				//bit0~4 전원 투입 영점 에러 (무게 측정 안함)
+uint8_t  bZeroErr=0;				//bit0~4 전원 투입 영점 에러 (무게는 저장 영점 기준으로 송신)
 uint8_t  bOverFg=0;					//bit0~4 과부하
 uint8_t  bDetect=0;					//bit0~4 감지
 
@@ -478,8 +480,10 @@ void fcLoadCell(void)
 		if(w > WEIGHT_LIMIT)	w = WEIGHT_LIMIT;
 		if(w < -WEIGHT_LIMIT)	w = -WEIGHT_LIMIT;
 
-		//전원 투입 영점 전 , 영점 에러 , 센서 이상 -> 무게 측정 안함
-		if((bPowerOnFg==0) || (bZeroErr & bit) || (bSensorErr & bit))	w = 0;
+		//전원 투입 영점 전에는 무게 0
+		//영점 에러 , 센서 이상 일때도 측정값은 송신 (에러는 M_ERROR / M_ZERO_ERR 로 따로 알림)
+		//  영점 에러 : 저장된 영점 기준 무게 , 센서 이상 : 포화/단선 상태의 계산값 (참고용)
+		if(bPowerOnFg==0)	w = 0;
 		iWeight[ch] = (int16_t)w;
 
 		//과부하
@@ -512,7 +516,7 @@ void fcLoadCell(void)
 //전원 투입 영점 교정 (무부하 가정)
 // 저장 영점 없음      -> 현재값 영점 저장
 // 저장 영점 ±범위 이내 -> 현재값 영점 저장
-// 범위 밖            -> 영점 에러 (무게 측정 안함 , 저장 영점 유지)
+// 범위 밖            -> 영점 에러 (무게는 저장 영점 기준으로 송신 , 저장 영점 유지)
 void fcPowerOnZero(void)
 {
 	uint8_t ch,bit;
