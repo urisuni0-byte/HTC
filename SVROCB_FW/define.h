@@ -6,11 +6,12 @@
 //261117 전원 투입 영점 교정/에러 , 30K 초기 스팬
 //261117 LED AUTO 감지 기준 20.0g ON / 18.0g OFF
 //261123 에러일때도 무게 송신
+//261123 전원 투입 영점 범위 검사 끔 (ZERO_ERR_CHECK 0)
 
 #ifndef DEFINE_H_
 #define DEFINE_H_
 
-#define			FW_VERSION			103		//v1.03
+#define			FW_VERSION			104		//v1.04
 
 //================================================================
 // 포트 (회로도 SVROCB_V1 기준)
@@ -73,11 +74,13 @@
 
 //전원 투입 영점 교정 (전원 ON 시 로드셀 무부하로 가정)
 // 저장된 영점이 없으면 현재값을 영점으로 EEPROM 저장
-// 저장 영점 기준 ±ZERO_ERR_RANGE 이내 -> 현재값을 새 영점으로 EEPROM 저장
+// ZERO_ERR_CHECK = 0 (현재) : 범위 제한 없이 전원 ON 마다 현재값을 새 영점으로 EEPROM 저장
+// ZERO_ERR_CHECK = 1 : 저장 영점 기준 ±ZERO_ERR_RANGE 이내 -> 현재값을 새 영점으로 EEPROM 저장
 // 범위 밖 -> 영점 에러 : 해당 채널 LED 점멸 , 무게는 저장 영점 기준으로 계속 송신 , 저장 영점은 그대로 유지
 //          해제 : 무부하로 다시 전원 ON , 또는 메인보드 영점 명령(CMD 1~5, 9)
 #define			POWERON_ZERO_TIME	30		//x100ms = 3초 후 실행 (이동평균 안정 대기)
-#define			ZERO_ERR_RANGE		50		//±5.0g (빈병 15g 이 올라간 채로 켜면 에러)
+#define			ZERO_ERR_CHECK		0		//0 = 범위 검사 안함 (전원 ON 마다 무조건 현재값을 영점으로) , 1 = 검사 (범위 밖이면 영점 에러)
+#define			ZERO_ERR_RANGE		50		//±5.0g (ZERO_ERR_CHECK = 1 일때만 사용)
 #define			ZERO_UNSET_L		0x0000	//EEPROM 영점 미설정 값
 #define			ZERO_UNSET_H		0xFFFF
 

@@ -17,6 +17,8 @@
 //LED AUTO : 무게 20.0g 이상 ON , 18.0g 미만 OFF (기존 5.0g / 3.0g)
 //261123  v1.03
 //영점 에러 , 센서 이상 일때도 무게 측정값 송신 (기존 0)
+//261123  v1.04
+//전원 투입 영점 : 범위 검사 없이 전원 ON 마다 새로 잡음 (ZERO_ERR_CHECK 0 , 1 로 하면 범위 검사 다시 사용)
 
 #define F_CPU 16000000UL
 
@@ -514,6 +516,7 @@ void fcLoadCell(void)
 }
 
 //전원 투입 영점 교정 (무부하 가정)
+// ZERO_ERR_CHECK = 0  -> 범위 제한 없이 현재값 영점 저장
 // 저장 영점 없음      -> 현재값 영점 저장
 // 저장 영점 ±범위 이내 -> 현재값 영점 저장
 // 범위 밖            -> 영점 에러 (무게는 저장 영점 기준으로 송신 , 저장 영점 유지)
@@ -528,6 +531,7 @@ void fcPowerOnZero(void)
 
 		if(bSensorErr & bit)	continue;	//센서 이상 채널은 교정 안함
 
+#if ZERO_ERR_CHECK
 		if((wZero[ch]==ZERO_UNSET_L) || (wZero[ch]==ZERO_UNSET_H))	//처음 교정
 		{
 			wZero[ch] = wRaw[ch];
@@ -551,6 +555,12 @@ void fcPowerOnZero(void)
 		{
 			bZeroErr |= bit;				//영점 에러 : 저장 영점 유지
 		}
+#else
+		(void)diff;	(void)w;
+		wZero[ch] = wRaw[ch];				//범위 검사 없이 현재값을 영점으로
+		bZeroErr &= ~bit;
+		bSaveFg |= SAVE_ZERO;
+#endif
 	}
 }
 
