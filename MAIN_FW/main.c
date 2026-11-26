@@ -14,6 +14,8 @@
 //RS485 DE,/RE 핀 PA0 -> PJ2 변경
 //RS232 115200 -> 38400 변경 (16MHz 에서 115200 오차 2.1% 로 글자 깨짐)
 //메인 -> 상위 송신 프레임에서 '*체크섬' 제거 (CR LF 로 끝)
+//261126  v1.02
+//$RAW 진단 명령 추가 (로드셀 1~10 ADC 입력 전압 mV)
 //RS485 요청 송신 완료 전 수신 바이트 무시 (에코/잡음으로 응답 깨짐 방지) , $DBG 통신 진단 명령 추가
 
 #define F_CPU 16000000UL
@@ -62,6 +64,7 @@ uint8_t bLedCnt=0,bLedFg=0;
 
 //load cell data
 int16_t  iWeight[LC_NUM]={0,};		//0.1g
+uint16_t wRawAdc[LC_NUM]={0,};		//로드셀 보드 raw (ADC x 50) -> $RAW 진단용
 uint8_t  bDetect[BOARD_NUM]={0,};		//bit0~4
 uint16_t wError[BOARD_NUM]={0,};		//bit0~4 센서 이상 , bit8~12 과부하
 uint8_t  bZeroErr[BOARD_NUM]={0,};	//bit0~4 영점 에러
@@ -478,6 +481,7 @@ void fcPollResult(uint8_t res)
 		bDetect[b]  = fcMbGetReg(S_DETECT) & 0x1f;
 		wError[b]   = fcMbGetReg(S_ERROR);
 		wBoardFw[b] = fcMbGetReg(S_FW_VERSION);
+		for(ch=0;ch<BOARD_CH;ch++)	wRawAdc[b*BOARD_CH + ch] = fcMbGetReg(S_RAW1 + ch);
 		bZeroErr[b] = fcMbGetReg(S_ZERO_ERR) & 0x1f;
 		bFailCnt[b] = 0;
 		bOnline[b]  = 1;
@@ -972,6 +976,20 @@ void fcPcProcess(void)
 			wDbgOk[b] = 0;
 			wDbgTimeout[b] = 0;
 			wDbgBad[b] = 0;
+		}
+		fcOutEnd();
+	}
+	//$RAW : 로드셀 1~10 ADC 입력 전압 (mV) - 멀티미터로 잰 L/C_ADC 전압과 비교용
+	else if(strcmp(arg[0], "RAW") == 0)
+	{
+		fcOutStart();
+		fcOutStr("RAW");
+		for(k=0;k<LC_NUM;k++)
+		{
+			fcOutChar(',');
+			b = k / BOARD_CH;
+			if(bOnline[b])	fcOutUint((uint16_t)(((uint32_t)wRawAdc[k] * 100UL) / 1024UL));	//raw/50/1024*5V
+			else			fcOutUint(0);
 		}
 		fcOutEnd();
 	}
