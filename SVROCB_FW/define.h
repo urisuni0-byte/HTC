@@ -9,11 +9,12 @@
 //261123 전원 투입 영점 범위 검사 끔 (ZERO_ERR_CHECK 0)
 //261123 스테이션 LED 1ST(PD5) <-> 3ST(PD3) 포트 교체
 //261127 LED AUTO 감지 기준 7.0g ON / 5.0g OFF (전원 ON 영점 기준 증가량)
+//261127 감지(LED)는 300ms 평균으로 빠르게 판단
 
 #ifndef DEFINE_H_
 #define DEFINE_H_
 
-#define			FW_VERSION			106		//v1.06
+#define			FW_VERSION			107		//v1.07
 
 //================================================================
 // 포트 (회로도 SVROCB_V1 기준)
@@ -54,7 +55,8 @@
 //================================================================
 #define			CH_NUM				5		//보드당 로드셀 5채널
 #define			ADC_AVG_CNT			50		//2ms x 50 = 100ms 동안 합산 (raw = 0~51150)
-#define			FILTER_NUM			8		//100ms x 8 = 800ms 이동평균
+#define			FILTER_NUM			8		//100ms x 8 = 800ms 이동평균 (송신 무게)
+#define			DETECT_FILTER_NUM	3		//100ms x 3 = 300ms 평균 (감지/LED 판단 , 1~FILTER_NUM)
 
 #define			RAW_ERR_LOW			(5UL*ADC_AVG_CNT)		//ADC 5 이하   -> 센서 이상(단선/포화)
 #define			RAW_ERR_HIGH		(1018UL*ADC_AVG_CNT)	//ADC 1018 이상 -> 센서 이상

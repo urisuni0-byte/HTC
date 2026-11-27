@@ -23,6 +23,8 @@
 //스테이션 LED 1ST <-> 3ST 포트 교체 (1ST = PD5 , 3ST = PD3)
 //261127  v1.06
 //LED AUTO : 전원 ON 영점 기준 7.0g 이상 증가 ON , 5.0g 미만 OFF (액체 넣은 병 감지)
+//261127  v1.07
+//LED 반응 빠르게 : 감지는 300ms 평균으로 판단 (기존 800ms) , 송신 무게는 800ms 평균 유지
 
 #define F_CPU 16000000UL
 
@@ -424,10 +426,10 @@ void fcIdCheck(void)
 //100ms 마다 : 이동평균 , 무게 계산 , 감지 판단
 void fcLoadCell(void)
 {
-	uint8_t ch,k,bit;
+	uint8_t ch,k,bit,idx;
 	uint16_t raw[CH_NUM];
 	uint32_t sum;
-	int32_t diff,w;
+	int32_t diff,w,wf;
 	uint16_t off;
 
 	cli();
@@ -451,6 +453,18 @@ void fcLoadCell(void)
 		sum = 0;
 		for(k=0;k<FILTER_NUM;k++)	sum += wRawBuf[ch][k];
 		wRaw[ch] = sum / FILTER_NUM;
+
+		//감지(LED)용 빠른 평균 : 최근 DETECT_FILTER_NUM 개 (100ms x 3 = 300ms) , 송신 무게는 800ms 평균 그대로
+		sum = 0;
+		idx = bFilterIdx;
+		for(k=0;k<DETECT_FILTER_NUM;k++)
+		{
+			sum += wRawBuf[ch][idx];
+			idx = (idx==0) ? (FILTER_NUM-1) : (idx-1);
+		}
+		diff = (int32_t)(sum / DETECT_FILTER_NUM) - (int32_t)wZero[ch];
+		if(lSpan[ch])	wf = (diff * SPAN_REF_WEIGHT) / lSpan[ch];
+		else			wf = 0;
 
 		//센서 이상 : ADC 범위를 벗어난 상태가 1초 지속 (단선/포화)
 		if((raw[ch] <= RAW_ERR_LOW) || (raw[ch] >= RAW_ERR_HIGH))
@@ -496,11 +510,11 @@ void fcLoadCell(void)
 		if(iWeight[ch] >= OVER_WEIGHT)	bOverFg |= bit;
 		else							bOverFg &= ~bit;
 
-		//감지 (히스테리시스)
+		//감지 (히스테리시스) : 빠른 평균 무게 wf 로 판단
 		off = (wDetectOff < wDetectOn) ? wDetectOff : wDetectOn;
 		if((bPowerOnFg==0) || ((bSensorErr|bZeroErr) & bit))	bDetect &= ~bit;
-		else if(iWeight[ch] >= (int16_t)wDetectOn)	bDetect |= bit;
-		else if(iWeight[ch] <  (int16_t)off)		bDetect &= ~bit;
+		else if(wf >= (int32_t)wDetectOn)	bDetect |= bit;
+		else if(wf <  (int32_t)off)			bDetect &= ~bit;
 
 		//송신 레지스터
 		MDregister[M_WEIGHT1+ch] = (uint16_t)iWeight[ch];
@@ -517,6 +531,8 @@ void fcLoadCell(void)
 	MDregister[M_DETECT] = bDetect;
 	MDregister[M_ERROR]  = bSensorErr | ((uint16_t)bOverFg << 8);
 	MDregister[M_ZERO_ERR] = bZeroErr;
+
+	fcStLedControl();		//감지 결과를 LED 에 바로 반영
 }
 
 //전원 투입 영점 교정 (무부하 가정)
