@@ -10,11 +10,12 @@
 //261123 스테이션 LED 1ST(PD5) <-> 3ST(PD3) 포트 교체
 //261127 LED AUTO 감지 기준 7.0g ON / 5.0g OFF (전원 ON 영점 기준 증가량)
 //261127 감지(LED)는 300ms 평균으로 빠르게 판단
+//261127 센서 이상 아래쪽 기준 50mV 이하 (기존 ADC 5 = 약 24mV)
 
 #ifndef DEFINE_H_
 #define DEFINE_H_
 
-#define			FW_VERSION			107		//v1.07
+#define			FW_VERSION			108		//v1.08
 
 //================================================================
 // 포트 (회로도 SVROCB_V1 기준)
@@ -58,8 +59,9 @@
 #define			FILTER_NUM			8		//100ms x 8 = 800ms 이동평균 (송신 무게)
 #define			DETECT_FILTER_NUM	3		//100ms x 3 = 300ms 평균 (감지/LED 판단 , 1~FILTER_NUM)
 
-#define			RAW_ERR_LOW			(5UL*ADC_AVG_CNT)		//ADC 5 이하   -> 센서 이상(단선/포화)
-#define			RAW_ERR_HIGH		(1018UL*ADC_AVG_CNT)	//ADC 1018 이상 -> 센서 이상
+#define			SENSOR_ERR_LOW_MV	50		//ADC 입력 50mV 이하 -> 센서 이상 (단선/0V 포화)
+#define			RAW_ERR_LOW			((SENSOR_ERR_LOW_MV*1024UL*ADC_AVG_CNT)/5000UL)	//50mV -> raw 512 (ADC 약 10)
+#define			RAW_ERR_HIGH		(1018UL*ADC_AVG_CNT)	//ADC 1018 이상 (약 4.97V) -> 센서 이상 (5V 포화)
 #define			SENSOR_ERR_TIME		10		//x100ms = 1초 연속이면 에러 판단/해제
 
 //무게 단위 : 0.1g
