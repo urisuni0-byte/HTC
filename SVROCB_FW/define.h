@@ -8,11 +8,12 @@
 //261123 에러일때도 무게 송신
 //261123 전원 투입 영점 범위 검사 끔 (ZERO_ERR_CHECK 0)
 //261123 스테이션 LED 1ST(PD5) <-> 3ST(PD3) 포트 교체
+//261127 LED AUTO 감지 기준 7.0g ON / 5.0g OFF (전원 ON 영점 기준 증가량)
 
 #ifndef DEFINE_H_
 #define DEFINE_H_
 
-#define			FW_VERSION			105		//v1.05
+#define			FW_VERSION			106		//v1.06
 
 //================================================================
 // 포트 (회로도 SVROCB_V1 기준)
@@ -66,8 +67,8 @@
 #define			OVER_WEIGHT			1200	//120.0g 이상 -> 과부하
 #define			WEIGHT_LIMIT		32000	//표시 제한
 
-#define			DEF_DETECT_ON		200		//20.0g 이상 -> 감지 (LED ON)
-#define			DEF_DETECT_OFF		180		//18.0g 미만 -> 감지 해제 (히스테리시스 2.0g)
+#define			DEF_DETECT_ON		70		//전원 ON 영점 기준 7.0g 이상 증가 -> 액체 있는 병 감지 (LED ON)
+#define			DEF_DETECT_OFF		50		//5.0g 미만 -> 감지 해제 (히스테리시스 2.0g)
 #define			DETECT_MAX			1000	//설정 범위 0.1~100.0g
 #define			DEF_CAL_WEIGHT		1000	//스팬 교정 분동 100.0g
 #define			CAL_WEIGHT_MIN		100		//10.0g
@@ -156,7 +157,7 @@
 #define			ADDR_CAL_WEIGHT		36
 #define			ADDR_LED_MODE		38
 #define			ADDR_SET_VER		39		//감지 기준 초기값 버전 (다르면 감지 기준만 새 초기값으로)
-#define			SET_VER				1		//1 = 20.0g / 18.0g
+#define			SET_VER				2		//1 = 20.0g / 18.0g , 2 = 7.0g / 5.0g
 
 //bSaveFg
 #define			SAVE_ZERO			0x01
