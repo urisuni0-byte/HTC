@@ -85,7 +85,6 @@ void Timer1_Init(void)
 	TCCR1A = 0x00;
 	TCCR1B = 0x00;
 
-	ICR1   = PWM_TOP;
 	OCR1A  = 0;
 	OCR1B  = 0;
 	TCNT1  = 0x0000;
@@ -95,8 +94,10 @@ void Timer1_Init(void)
 
 void Pwm_Run(void)
 {
-	TCNT1  = 0 ;
 	TCCR1B = (1<<WGM13) |(1<<WGM12 )|(0<<CS12  )|(1<<CS11 )|(0<<CS10 );    // N=8
+
+	ICR1   = PWM_TOP;      // period (ICR1 은 WGM 설정 후에만 써짐)
+	TCNT1  = 0 ;
 }
 
 void Pwm_Stop(void)
