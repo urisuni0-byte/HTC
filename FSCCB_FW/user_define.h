@@ -15,7 +15,7 @@
 #define			MODE_RUN			3		//LED 동작 (1 -> 2 -> 3단계)
 #define			MODE_LOWBAT			4		//배터리 부족 : 적색 LED 3회 점멸
 #define			MODE_CHARGE			5		//충전중 : LED 10%
-#define			MODE_END			6		//동작 종료, 터치 분리 대기
+#define			MODE_END			6		//배터리 부족 / 충전 종료 후 터치 분리 대기
 
 //================================================================
 // 시간 (10ms 단위)
@@ -59,7 +59,8 @@
 #define			LED_RED				1
 #define			LED_UV				2
 
-#define			SEQ_MAX				9
+#define			SEQ_MAX				6
+#define			SEQ_LOOP			4		//3단계 시작 위치 (끝나면 여기로 돌아가 반복)
 
 #define			CHARGE_LED_RED		1		//충전중 표시 LED : 1=RED , 0=UV
 

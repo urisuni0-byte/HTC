@@ -12,9 +12,9 @@
 #include "user_define.h"
 
 // LED 동작 순서 ------------------------------------------------------
-//                            1단계               2단계              3단계 (RED <-> UV 교차 제어)
-const uint8_t  SEQ_LED[SEQ_MAX]  = { LED_RED     , LED_NONE     , LED_UV      , LED_NONE     , LED_RED     , LED_UV      , LED_RED     , LED_UV      , LED_NONE      };
-const uint16_t SEQ_TIME[SEQ_MAX] = { STEP_ON_TIME, STEP_OFF_TIME, STEP_ON_TIME, STEP_OFF_TIME, STEP_ON_TIME, STEP_ON_TIME, STEP_ON_TIME, STEP_ON_TIME, STEP_OFF_TIME };
+//                            1단계               2단계              3단계 (RED <-> UV 교차 제어, 터치 분리까지 반복)
+const uint8_t  SEQ_LED[SEQ_MAX]  = { LED_RED     , LED_NONE     , LED_UV      , LED_NONE     , LED_RED     , LED_UV       };
+const uint16_t SEQ_TIME[SEQ_MAX] = { STEP_ON_TIME, STEP_OFF_TIME, STEP_ON_TIME, STEP_OFF_TIME, STEP_ON_TIME, STEP_ON_TIME };
 
 //timer
 volatile uint8_t bPwmCnt=0,b10msFg=0;
@@ -283,13 +283,10 @@ void fcRun(void)//10ms
 			else if(++wStepCnt >= SEQ_TIME[bSeq]) {
 				wStepCnt = 0;
 
-				if(++bSeq >= SEQ_MAX) {//3단계 끝
-					Led_Set(0, 0);
-					wSysMode = MODE_END;
+				if(++bSeq >= SEQ_MAX) {//3단계는 터치 분리까지 반복
+					bSeq = SEQ_LOOP;
 				}
-				else{
-					fcSeqSet();
-				}
+				fcSeqSet();
 			}
 		break;
 		case MODE_LOWBAT: //적색 LED 1초 간격 ON/OFF 3번 후 OFF
