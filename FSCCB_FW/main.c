@@ -144,8 +144,9 @@ void cpu_init(void)
 	PRR   = (1<<PRTIM0)|(1<<PRUSI);
 
 	//pin change : PA3(PCINT3) 터치 , PA1(PCINT1) 충전
+	//(인터럽트는 Sleep 동안만 허용 : fcSleep)
 	PCMSK0 = (1<<PCINT3)|(1<<PCINT1);
-	GIMSK  = (1<<PCIE0);
+	GIMSK  = 0x00;
 
 	Timer1_Init();
 	Adc_Init();
@@ -196,6 +197,8 @@ void fcSleep(void)
 	wdt_disable();
 
 	cli();
+	GIFR  = (1<<PCIF0);
+	GIMSK = (1<<PCIE0);   // pin change wake-up 허용
 	if(!TOUCH_IN && !CHARGE_IN)
 	{
 		set_sleep_mode(SLEEP_MODE_PWR_DOWN);
@@ -205,6 +208,7 @@ void fcSleep(void)
 		sleep_cpu();   // 터치 / 충전 신호 변화까지 정지
 		sleep_disable();
 	}
+	GIMSK = 0x00;         // 동작 중에는 pin change 인터럽트 금지 (STAT 펄스가 PWM 을 방해하지 않게)
 	sei();
 
 	//wake up
