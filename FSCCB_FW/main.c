@@ -29,7 +29,7 @@ uint16_t wUvSet=0;
 
 //key
 uint8_t bTouchFg=0,bTouchOnCnt=0,bTouchOffCnt=0;
-uint8_t bChargeFg=0,bChargeCnt=0;
+uint8_t bChargeFg=0,bChargeCnt=0,bChargeOffCnt=0;
 
 //mode
 uint8_t  wSysMode=MODE_POWERON;
@@ -211,7 +211,7 @@ void fcSleep(void)
 	wdt_enable(WDTO_500MS);
 
 	bTouchFg  = 0;	bTouchOnCnt = 0;	bTouchOffCnt = 0;
-	bChargeFg = 0;	bChargeCnt  = 0;
+	bChargeFg = 0;	bChargeCnt  = 0;	bChargeOffCnt = 0;
 
 	Adc_Init();
 	Pwm_Run();
@@ -342,21 +342,21 @@ void fcKeyScan(void)//10ms
 		}
 	}
 
-	//charge
+	//charge : STAT 에 펄스가 나와도 충전중으로 유지 (HIGH 가 2초 계속되어야 충전 끝)
 	if(CHARGE_IN)
 	{
-		if(bChargeFg)	bChargeCnt = 0;
-		else if(++bChargeCnt >= CHARGE_CHATTERING)
+		bChargeOffCnt = 0;
+
+		if(!bChargeFg && (++bChargeCnt >= CHARGE_CHATTERING))
 		{
-			bChargeCnt = 0;
 			bChargeFg = 1;
 		}
 	}
 	else
 	{
-		if(!bChargeFg)	bChargeCnt = 0;
-		else if(++bChargeCnt >= CHARGE_CHATTERING)
+		if(++bChargeOffCnt >= CHARGE_OFF_TIME)
 		{
+			bChargeOffCnt = 0;
 			bChargeCnt = 0;
 			bChargeFg = 0;
 		}

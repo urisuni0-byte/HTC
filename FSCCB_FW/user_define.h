@@ -26,7 +26,8 @@
 
 #define			KEY_CHATTERING		5		//터치 감지 50ms
 #define			TOUCH_OFF_TIME		10		//터치 분리 0.1초 (이보다 짧게 떨어지면 이어서 동작)
-#define			CHARGE_CHATTERING	10		//충전 신호 100ms
+#define			CHARGE_CHATTERING	3		//충전 신호 LOW 3회(30ms) 감지 -> 충전중
+#define			CHARGE_OFF_TIME		200		//충전 신호 HIGH 2초 계속 -> 충전 완료 (STAT 펄스 무시)
 
 #define			LED_RISE_TIME		100		//1초  Rising
 #define			LED_ON_TIME			17800	//2분 58초 ON
