@@ -25,7 +25,7 @@
 #define			WAKE_TIME			50		//Wake-up 후 0.5초 안에 터치/충전 없으면 다시 Sleep
 
 #define			KEY_CHATTERING		5		//터치 감지 50ms
-#define			TOUCH_OFF_TIME		50		//터치 분리 0.5초 (얼굴에서 잠깐 떨어지는 것 무시)
+#define			TOUCH_OFF_TIME		10		//터치 분리 0.1초 (이보다 짧게 떨어지면 이어서 동작)
 #define			CHARGE_CHATTERING	10		//충전 신호 100ms
 
 #define			LED_RISE_TIME		100		//1초  Rising
