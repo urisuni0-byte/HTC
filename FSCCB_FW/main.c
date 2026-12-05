@@ -8,6 +8,7 @@
 #include <avr/io.h>
 #include <avr/interrupt.h>
 #include <avr/sleep.h>
+#include <avr/power.h>
 #include <avr/wdt.h>
 #include "user_define.h"
 
@@ -82,33 +83,61 @@ void Timer1_Init(void)
  // CTC Mode  Mode 12  WGM13:WGM10  - 1100  (TOP = ICR1)
  // F= fclk / N*(1+TOP) => 8000000 / 8*(1+3332) = 300Hz
  // PA7 , PB2 는 OC1A/OC1B 핀이 아니므로 인터럽트에서 포트 출력
+ //
+ // * 타이머를 세울 때도 Mode 12 는 유지한다.
+ //   Mode 0 이 되면 PA7(RED_PWM) = ICP1 핀의 하강 에지가 Input Capture 로 잡혀서
+ //   ICR1(주기) 값이 바뀌고 인터럽트가 걸린다.
+	TIMSK1 = 0x00;
 	TCCR1A = 0x00;
-	TCCR1B = 0x00;
+	TCCR1B = (1<<WGM13)|(1<<WGM12);  // 정지 (clock 없음)
 
+	ICR1   = PWM_TOP;
 	OCR1A  = 0;
 	OCR1B  = 0;
 	TCNT1  = 0x0000;
-
-	TIMSK1 = (1<<ICIE1)|(1<<OCIE1B)|(1<<OCIE1A);
 }
 
 void Pwm_Run(void)
 {
-	TCCR1B = (1<<WGM13) |(1<<WGM12 )|(0<<CS12  )|(1<<CS11 )|(0<<CS10 );    // N=8
+	uint8_t sreg;
 
-	ICR1   = PWM_TOP;      // period (ICR1 은 WGM 설정 후에만 써짐)
+	sreg = SREG;
+	cli();   // 16bit 레지스터 쓰는 도중 인터럽트 금지
+
+	TCCR1B = (1<<WGM13)|(1<<WGM12);  // Mode 12 , 정지
+
+	ICR1   = PWM_TOP;      // period
+	OCR1A  = 0;
+	OCR1B  = 0;
 	TCNT1  = 0 ;
+
+	bPwmCnt = 0;
+
+	TIFR1  = (1<<ICF1)|(1<<OCF1B)|(1<<OCF1A);   // 남아있는 인터럽트 플래그 삭제
+	TIMSK1 = (1<<ICIE1)|(1<<OCIE1B)|(1<<OCIE1A);
+
+	TCCR1B = (1<<WGM13) |(1<<WGM12 )|(0<<CS12  )|(1<<CS11 )|(0<<CS10 );    // N=8 , 시작
+
+	SREG = sreg;
 }
 
 void Pwm_Stop(void)
 {
-	TCCR1B = 0x00;
+	uint8_t sreg;
+
+	sreg = SREG;
+	cli();
+
+	TIMSK1 = 0x00;                   // 타이머 인터럽트 금지
+	TCCR1B = (1<<WGM13)|(1<<WGM12);  // 정지 (Mode 12 유지)
 
 	wRedDuty = 0;	wRedSet = 0;
 	wUvDuty  = 0;	wUvSet  = 0;
 
 	RED_OFF;
 	UV_OFF;
+
+	SREG = sreg;
 }
 
 void Adc_Init(void)
@@ -128,8 +157,7 @@ void cpu_init(void)
 	MCUSR = 0;
 	wdt_disable();
 
-	CLKPR = 0x80;  // 시스템 클럭 8MHz (CKDIV8 퓨즈와 무관)
-	CLKPR = 0x00;
+	clock_prescale_set(clock_div_1);  // 시스템 클럭 8MHz (CKDIV8 퓨즈와 무관)
 
 	//port init //1=OUT , 0=IN
 	//PA7=RED_PWM(OUT) PA6,PA5,PA4=ISP(풀업) PA3=ON/OFF_CNT PA2=NC(풀업) PA1=CH_/CNT PA0=ADC0
