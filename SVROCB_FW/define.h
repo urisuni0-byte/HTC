@@ -15,11 +15,12 @@
 //261207 센서 이상 LOW 1V 이하 , 전원 ON 후 30초 초기화 (마지막 5초 평균 = 영점) , 초기화 상태 레지스터 18/19
 //261207 초기화 동안 스테이션 LED ON , STATE LED 1초 점멸
 //261207 하드웨어 변경 : 초기 스팬 41.4mV/g , 과부하 60.0g , 교정 분동 30.0g (최대 60.0g) , 스팬 버전 갱신
+//261207 LED AUTO 감지 기준 2.0g 이상 ON / 2.0g 미만 OFF
 
 #ifndef DEFINE_H_
 #define DEFINE_H_
 
-#define			FW_VERSION			112		//v1.12
+#define			FW_VERSION			113		//v1.13
 
 //================================================================
 // 포트 (회로도 SVROCB_V1 기준)
@@ -76,8 +77,8 @@
 #define			OVER_WEIGHT			600		//60.0g 이상 -> 과부하 (무부하 2.35V 기준 약 63g 에서 ADC 포화)
 #define			WEIGHT_LIMIT		32000	//표시 제한
 
-#define			DEF_DETECT_ON		70		//전원 ON 영점 기준 7.0g 이상 증가 -> 액체 있는 병 감지 (LED ON)
-#define			DEF_DETECT_OFF		50		//5.0g 미만 -> 감지 해제 (히스테리시스 2.0g)
+#define			DEF_DETECT_ON		20		//전원 ON 영점 기준 2.0g 이상 -> 감지 (LED ON)
+#define			DEF_DETECT_OFF		20		//2.0g 미만 -> 감지 해제 (히스테리시스 없음)
 #define			DETECT_MAX			1000	//설정 범위 0.1~100.0g
 #define			DEF_CAL_WEIGHT		300		//스팬 교정 분동 30.0g
 #define			CAL_WEIGHT_MIN		100		//10.0g
@@ -171,7 +172,7 @@
 #define			ADDR_CAL_WEIGHT		36
 #define			ADDR_LED_MODE		38
 #define			ADDR_SET_VER		39		//감지 기준 초기값 버전 (다르면 감지 기준만 새 초기값으로)
-#define			SET_VER				2		//1 = 20.0g / 18.0g , 2 = 7.0g / 5.0g
+#define			SET_VER				3		//1 = 20.0g / 18.0g , 2 = 7.0g / 5.0g , 3 = 2.0g / 2.0g
 #define			ADDR_SPAN_VER		40		//초기 스팬 버전 (다르면 스팬만 새 DEF_SPAN 으로 , 하드웨어 변경시 올림)
 #define			SPAN_VER			1		//1 = 41.4mV/g 하드웨어
 
