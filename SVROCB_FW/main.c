@@ -34,6 +34,8 @@
 //센서 이상 LOW 기준 1V 이하
 //전원 ON 후 30초 초기화 (영점 체크) , 마지막 5초(25~30초) raw 평균을 영점으로
 //레지스터 18 = 초기화중(1) , 19 = 남은 시간(초)
+//261207  v1.11
+//초기화(30초) 동안 스테이션 LED 모두 ON , STATE LED 1초 점멸
 
 #define F_CPU 16000000UL
 
@@ -392,6 +394,13 @@ void fcStLedControl(void)
 {
 	uint8_t k,bit;
 
+	//초기화(전원 ON 후 30초) 동안 스테이션 LED 모두 ON
+	if(bPowerOnFg==0)
+	{
+		for(k=0;k<CH_NUM;k++)	fcStLed(k, 1);
+		return;
+	}
+
 	for(k=0;k<CH_NUM;k++)
 	{
 		bit = 1<<k;
@@ -406,7 +415,7 @@ void fcStLedControl(void)
 }
 
 //STATE LED (D1)
-// 전원투입 영점 전 : 켜짐
+// 초기화(전원 ON 후 30초) : 1sec 점멸
 // 센서 이상(LOW/HIGH)/영점 에러 : 100ms 점멸
 // 통신 정상       : 500ms 점멸
 // 통신 없음       : 1sec 점멸
@@ -414,13 +423,8 @@ void fcStateLed(void)
 {
 	uint8_t time;
 
-	if(bPowerOnFg==0)
-	{
-		LED_ON;
-		return;
-	}
-
-	if(bSensorErr || bZeroErr)	time = 1;
+	if(bPowerOnFg==0)			time = 10;	//초기화중 1초 점멸
+	else if(bSensorErr || bZeroErr)	time = 1;
 	else if(bCommOk)	time = 5;
 	else				time = 10;
 
