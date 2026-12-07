@@ -11,11 +11,12 @@
 //261127 LED AUTO 감지 기준 7.0g ON / 5.0g OFF (전원 ON 영점 기준 증가량)
 //261127 감지(LED)는 300ms 평균으로 빠르게 판단
 //261127 센서 이상 아래쪽 기준 50mV 이하 (기존 ADC 5 = 약 24mV)
+//261207 센서 이상 LOW(250mV 이하, LED 500ms 점멸) / HIGH(4.97V 이상, LED 1초 점멸) 분리
 
 #ifndef DEFINE_H_
 #define DEFINE_H_
 
-#define			FW_VERSION			108		//v1.08
+#define			FW_VERSION			109		//v1.09
 
 //================================================================
 // 포트 (회로도 SVROCB_V1 기준)
@@ -59,9 +60,10 @@
 #define			FILTER_NUM			8		//100ms x 8 = 800ms 이동평균 (송신 무게)
 #define			DETECT_FILTER_NUM	3		//100ms x 3 = 300ms 평균 (감지/LED 판단 , 1~FILTER_NUM)
 
-#define			SENSOR_ERR_LOW_MV	50		//ADC 입력 50mV 이하 -> 센서 이상 (단선/0V 포화)
-#define			RAW_ERR_LOW			((SENSOR_ERR_LOW_MV*1024UL*ADC_AVG_CNT)/5000UL)	//50mV -> raw 512 (ADC 약 10)
-#define			RAW_ERR_HIGH		(1018UL*ADC_AVG_CNT)	//ADC 1018 이상 (약 4.97V) -> 센서 이상 (5V 포화)
+//센서 이상 LOW / HIGH 로 구분
+#define			SENSOR_ERR_LOW_MV	250		//LOW  에러 : ADC 입력 250mV 이하 (단선/0V 포화) -> 스테이션 LED 500ms 점멸
+#define			RAW_ERR_LOW			((SENSOR_ERR_LOW_MV*1024UL*ADC_AVG_CNT)/5000UL)	//250mV -> raw 2560 (ADC 약 51)
+#define			RAW_ERR_HIGH		(1018UL*ADC_AVG_CNT)	//HIGH 에러 : ADC 1018 이상 (약 4.97V , 5V 포화) -> 스테이션 LED 1초 점멸
 #define			SENSOR_ERR_TIME		10		//x100ms = 1초 연속이면 에러 판단/해제
 
 //무게 단위 : 0.1g
@@ -115,12 +117,14 @@
 
 #define			M_WEIGHT1			0		//0~4  무게 CH1~5 (0.1g, signed)
 #define			M_DETECT			5		//bit0~4 감지
-#define			M_ERROR				6		//bit0~4 센서 이상, bit8~12 과부하
+#define			M_ERROR				6		//bit0~4 센서 이상 (LOW 또는 HIGH), bit8~12 과부하
 #define			M_BOARD_ID			7		//DIP 값 0~7
 #define			M_LC_START_NO		8		//CH1 의 로드셀 번호 (DIP0 -> 1, DIP1 -> 6)
 #define			M_FW_VERSION		9
 #define			M_RAW1				10		//10~14 raw (0~51150)
 #define			M_ZERO_ERR			15		//bit0~4 전원 투입 영점 에러
+#define			M_ERR_LOW			16		//bit0~4 센서 이상 LOW  (250mV 이하)
+#define			M_ERR_HIGH			17		//bit0~4 센서 이상 HIGH (4.97V 이상)
 
 #define			M_LED_MODE			20		//쓰기 0 = AUTO, 1 = MANUAL
 #define			M_LED_MANUAL		21		//쓰기 bit0~4 스테이션 LED (MANUAL)

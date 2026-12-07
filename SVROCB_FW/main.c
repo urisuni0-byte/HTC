@@ -27,6 +27,9 @@
 //LED 반응 빠르게 : 감지는 300ms 평균으로 판단 (기존 800ms) , 송신 무게는 800ms 평균 유지
 //261127  v1.08
 //센서 이상 아래쪽 기준 : ADC 입력 50mV 이하 (기존 약 24mV)
+//261207  v1.09
+//센서 이상 LOW / HIGH 분리 : LOW (250mV 이하) LED 500ms 점멸 , HIGH (4.97V 이상) LED 1초 점멸
+//레지스터 16 = LOW 비트 , 17 = HIGH 비트 (6 번 bit0~4 는 LOW|HIGH 그대로)
 
 #define F_CPU 16000000UL
 
@@ -60,7 +63,7 @@ volatile uint8_t b10msCnt=0,b10msFg=0;
 volatile uint8_t b100msCnt=0,b100msFg=0;
 uint8_t b1SecCnt=0;
 uint8_t bLedCnt=0,bLedFg=0;
-uint8_t bBlinkCnt=0,bBlinkFg=0,bFastBlinkFg=0;
+uint8_t bBlinkCnt=0,bBlinkFg=0,bFastBlinkFg=0,bSlowBlinkFg=0;
 
 //adc
 volatile uint16_t AdcData[CH_NUM]={0,};
@@ -76,8 +79,11 @@ uint16_t wRaw[CH_NUM]={0,};			//이동평균 raw
 uint16_t wZero[CH_NUM]={0,};		//영점 raw (0 = 미설정)
 int32_t  lSpan[CH_NUM]={0,};		//100.0g 일때 raw 변화량
 int16_t  iWeight[CH_NUM]={0,};		//무게 0.1g
-uint8_t  bErrCnt[CH_NUM]={0,};
-uint8_t  bSensorErr=0;				//bit0~4 센서 이상
+uint8_t  bErrLowCnt[CH_NUM]={0,};
+uint8_t  bErrHighCnt[CH_NUM]={0,};
+uint8_t  bSensorErrLow=0;			//bit0~4 센서 이상 LOW  (250mV 이하)
+uint8_t  bSensorErrHigh=0;			//bit0~4 센서 이상 HIGH (4.97V 이상)
+uint8_t  bSensorErr=0;				//bit0~4 센서 이상 (LOW | HIGH)
 uint8_t  bZeroErr=0;				//bit0~4 전원 투입 영점 에러 (무게는 저장 영점 기준으로 송신)
 uint8_t  bOverFg=0;					//bit0~4 과부하
 uint8_t  bDetect=0;					//bit0~4 감지
@@ -327,10 +333,11 @@ int main(void)
 			if(bCommCnt < COMM_TIMEOUT)	bCommCnt++;
 			bCommOk = (bCommCnt < COMM_TIMEOUT);
 
-			//점멸 플래그 : 영점 에러 200ms , 센서 이상 500ms
+			//점멸 플래그 : 영점 에러 200ms , 센서 이상 LOW 500ms , 센서 이상 HIGH 1초
 			if(++bBlinkCnt >= 10)	bBlinkCnt = 0;
 			if((bBlinkCnt % 2)==0)	bFastBlinkFg ^= 1;
 			if((bBlinkCnt % 5)==0)	bBlinkFg ^= 1;
+			if(bBlinkCnt == 0)		bSlowBlinkFg ^= 1;
 
 			fcStLedControl();
 			fcStateLed();
@@ -379,7 +386,8 @@ void fcStLedControl(void)
 		bit = 1<<k;
 
 		//에러는 LED 모드와 상관없이 점멸
-		if(bSensorErr & bit)					fcStLed(k, bBlinkFg);		//센서 이상 500ms 점멸
+		if(bSensorErrLow & bit)					fcStLed(k, bBlinkFg);		//센서 이상 LOW  500ms 점멸
+		else if(bSensorErrHigh & bit)			fcStLed(k, bSlowBlinkFg);	//센서 이상 HIGH 1초 점멸
 		else if(bZeroErr & bit)					fcStLed(k, bFastBlinkFg);	//영점 에러 200ms 점멸
 		else if(bLedMode == LED_MODE_MANUAL)	fcStLed(k, (bLedManual & bit) ? 1 : 0);	//메인보드 제어
 		else									fcStLed(k, (bDetect & bit) ? 1 : 0);	//AUTO : 감지 ON
@@ -388,7 +396,7 @@ void fcStLedControl(void)
 
 //STATE LED (D1)
 // 전원투입 영점 전 : 켜짐
-// 센서 이상/영점 에러 : 100ms 점멸
+// 센서 이상(LOW/HIGH)/영점 에러 : 100ms 점멸
 // 통신 정상       : 500ms 점멸
 // 통신 없음       : 1sec 점멸
 void fcStateLed(void)
@@ -423,6 +431,23 @@ void fcIdCheck(void)
 
 	MDregister[M_BOARD_ID] = bBoardId;
 	MDregister[M_LC_START_NO] = bBoardId*CH_NUM + 1;	//ID0 -> Load Cell 1~5 , ID1 -> 6~10
+}
+
+//에러 판단 : cond 가 SENSOR_ERR_TIME 연속이면 발생 , 해제도 SENSOR_ERR_TIME 연속
+uint8_t fcErrCheck(uint8_t cond, uint8_t bit, uint8_t flag, uint8_t *cnt)
+{
+	if(cond != ((flag & bit) ? 1 : 0))		//현재 상태와 다르면 카운트
+	{
+		if(++(*cnt) >= SENSOR_ERR_TIME)
+		{
+			*cnt = 0;
+			if(cond)	flag |= bit;
+			else		flag &= ~bit;
+		}
+	}
+	else	*cnt = 0;
+
+	return flag;
 }
 
 //100ms 마다 : 이동평균 , 무게 계산 , 감지 판단
@@ -468,31 +493,10 @@ void fcLoadCell(void)
 		if(lSpan[ch])	wf = (diff * SPAN_REF_WEIGHT) / lSpan[ch];
 		else			wf = 0;
 
-		//센서 이상 : ADC 범위를 벗어난 상태가 1초 지속 (단선/포화)
-		if((raw[ch] <= RAW_ERR_LOW) || (raw[ch] >= RAW_ERR_HIGH))
-		{
-			if((bSensorErr & bit)==0)
-			{
-				if(++bErrCnt[ch] >= SENSOR_ERR_TIME)
-				{
-					bErrCnt[ch] = 0;
-					bSensorErr |= bit;
-				}
-			}
-			else	bErrCnt[ch] = 0;
-		}
-		else
-		{
-			if(bSensorErr & bit)
-			{
-				if(++bErrCnt[ch] >= SENSOR_ERR_TIME)
-				{
-					bErrCnt[ch] = 0;
-					bSensorErr &= ~bit;
-				}
-			}
-			else	bErrCnt[ch] = 0;
-		}
+		//센서 이상 LOW / HIGH : 상태가 1초 지속되면 발생 , 정상으로 1초 지속되면 해제
+		bSensorErrLow  = fcErrCheck((raw[ch] <= RAW_ERR_LOW),  bit, bSensorErrLow,  &bErrLowCnt[ch]);
+		bSensorErrHigh = fcErrCheck((raw[ch] >= RAW_ERR_HIGH), bit, bSensorErrHigh, &bErrHighCnt[ch]);
+		bSensorErr = bSensorErrLow | bSensorErrHigh;
 
 		//무게 = (raw - 영점) x 100.0g / 스팬
 		diff = (int32_t)wRaw[ch] - (int32_t)wZero[ch];
@@ -533,6 +537,8 @@ void fcLoadCell(void)
 	MDregister[M_DETECT] = bDetect;
 	MDregister[M_ERROR]  = bSensorErr | ((uint16_t)bOverFg << 8);
 	MDregister[M_ZERO_ERR] = bZeroErr;
+	MDregister[M_ERR_LOW]  = bSensorErrLow;
+	MDregister[M_ERR_HIGH] = bSensorErrHigh;
 
 	fcStLedControl();		//감지 결과를 LED 에 바로 반영
 }
