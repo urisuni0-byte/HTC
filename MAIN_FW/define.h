@@ -113,7 +113,7 @@
 #define			DETECT_SET_MIN		1		//0.1g
 #define			DETECT_SET_MAX		1000	//100.0g
 #define			CAL_WEIGHT_MIN		100		//10.0g
-#define			CAL_WEIGHT_MAX		1200	//120.0g
+#define			CAL_WEIGHT_MAX		600		//60.0g (로드셀 보드와 같게 , 그 이상은 ADC 포화)
 
 //로드셀 상태 문자
 #define			ST_NONE				'0'		//없음

@@ -36,6 +36,9 @@
 //레지스터 18 = 초기화중(1) , 19 = 남은 시간(초)
 //261207  v1.11
 //초기화(30초) 동안 스테이션 LED 모두 ON , STATE LED 1초 점멸
+//261207  v1.12
+//로드셀 하드웨어 변경 : 무부하 2.35V , 빈병 2.95V , 가득 3.55V -> 초기 스팬 41.4mV/g (42370)
+//처음 켤 때 EEPROM 스팬을 새 초기값으로 교체 (SPAN_VER) , 과부하 60.0g , 교정 분동 초기 30.0g
 
 #define F_CPU 16000000UL
 
@@ -1005,6 +1008,15 @@ void fcReadData(void)
 		fcEepWriteWord(ADDR_DETECT_ON,  wDetectOn);
 		fcEepWriteWord(ADDR_DETECT_OFF, wDetectOff);
 		EEPROM_WriteByte(ADDR_SET_VER, SET_VER);
+	}
+
+	//하드웨어(앰프 이득)가 바뀐 펌웨어 -> 스팬만 새 초기값으로 저장 (영점/감지 기준은 유지)
+	if(EEPROM_ReadByte(ADDR_SPAN_VER) != SPAN_VER)
+	{
+		for(k=0;k<CH_NUM;k++)	lSpan[k] = DEF_SPAN;
+		bSaveFg |= SAVE_SPAN;
+		while(bSaveFg & SAVE_SPAN)	fcSaveData();
+		EEPROM_WriteByte(ADDR_SPAN_VER, SPAN_VER);
 	}
 
 	//범위 밖이면 초기값
