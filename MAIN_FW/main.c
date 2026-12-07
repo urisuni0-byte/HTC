@@ -16,6 +16,8 @@
 //메인 -> 상위 송신 프레임에서 '*체크섬' 제거 (CR LF 로 끝)
 //261126  v1.02
 //$RAW 진단 명령 추가 (로드셀 1~10 ADC 입력 전압 mV)
+//261207  v1.03
+//전원 ON 후 30초 , 또는 로드셀 보드가 초기화중이면 $DAT 대신 $INITIALIZE,남은초 송신
 //RS485 요청 송신 완료 전 수신 바이트 무시 (에코/잡음으로 응답 깨짐 방지) , $DBG 통신 진단 명령 추가
 
 #define F_CPU 16000000UL
@@ -105,6 +107,12 @@ volatile uint16_t wPcTxHead=0,wPcTxTail=0;
 char     cPcLine[PC_RX_SIZE];
 uint8_t  bOutCs=0;
 uint16_t wAutoTime=DEF_AUTO_TIME;
+
+//초기화
+uint16_t wUpTime=0;					//x100ms 전원 ON 후 경과
+uint8_t  bBoardInit[BOARD_NUM]={0,};	//로드셀 보드 초기화중
+uint8_t  bBoardRemain[BOARD_NUM]={0,};	//로드셀 보드 초기화 남은 초
+uint8_t  bInitFg=1;						//1 = 초기화중 ($INITIALIZE 송신)
 
 
 ISR(TIMER1_COMPA_vect)	//1ms
@@ -319,6 +327,7 @@ int main(void)
 		if(b100msFg)
 		{
 			b100msFg = 0;
+			if(wUpTime < 0xffff)	wUpTime++;
 			fcStateLed();
 		}
 	}
@@ -483,6 +492,8 @@ void fcPollResult(uint8_t res)
 		wBoardFw[b] = fcMbGetReg(S_FW_VERSION);
 		for(ch=0;ch<BOARD_CH;ch++)	wRawAdc[b*BOARD_CH + ch] = fcMbGetReg(S_RAW1 + ch);
 		bZeroErr[b] = fcMbGetReg(S_ZERO_ERR) & 0x1f;
+		bBoardInit[b]   = fcMbGetReg(S_INIT) ? 1 : 0;
+		bBoardRemain[b] = (uint8_t)fcMbGetReg(S_INIT_REMAIN);
 		bFailCnt[b] = 0;
 		bOnline[b]  = 1;
 	}
@@ -760,12 +771,56 @@ void fcSendData(void)
 	wAutoCnt = 0;
 }
 
-//자동 송신 : 주기마다 + 상태가 바뀌면 즉시
+//초기화 남은 시간 (초) : 메인 전원 ON 후 30초 , 로드셀 보드 초기화중이면 그 남은 시간 중 큰 값 (0 = 완료)
+uint8_t fcInitRemain(void)
+{
+	uint8_t b,rem=0;
+
+	if(wUpTime < (INIT_TIME*10))	rem = (uint8_t)(((INIT_TIME*10) - wUpTime + 9) / 10);
+
+	for(b=0;b<BOARD_NUM;b++)
+	{
+		if(bOnline[b] && bBoardInit[b])
+		{
+			if(bBoardRemain[b] > rem)	rem = bBoardRemain[b];
+			if(rem == 0)	rem = 1;
+		}
+	}
+	return rem;
+}
+
+//$INITIALIZE,남은초
+void fcSendInit(uint8_t rem)
+{
+	fcOutStart();
+	fcOutStr("INITIALIZE,");
+	fcOutUint(rem);
+	fcOutEnd();
+
+	wAutoCnt = 0;
+}
+
+//자동 송신 : 주기마다 + 상태가 바뀌면 즉시 (초기화중에는 1초마다 $INITIALIZE)
 void fcAutoSend(void)
 {
 	char st[LC_NUM+1];
+	uint8_t rem;
 
 	if(wAutoTime == 0)	return;
+
+	rem = fcInitRemain();
+	if(rem)
+	{
+		bInitFg = 1;
+		if(wAutoCnt >= INIT_SEND_TIME)	fcSendInit(rem);
+		return;
+	}
+	if(bInitFg)		//초기화 끝 -> 바로 데이터 송신
+	{
+		bInitFg = 0;
+		fcSendData();
+		return;
+	}
 
 	fcStatusMake(st);
 
@@ -960,7 +1015,9 @@ void fcPcProcess(void)
 	//$REQ : 데이터 1회 요청
 	if(strcmp(arg[0], "REQ") == 0)
 	{
-		fcSendData();
+		n = fcInitRemain();
+		if(n)	fcSendInit(n);		//초기화중
+		else	fcSendData();
 	}
 	//$DBG : 통신 진단 (보드별 정상,무응답,깨짐,마지막수신길이) 출력 후 카운터 초기화
 	else if(strcmp(arg[0], "DBG") == 0)

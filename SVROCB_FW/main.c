@@ -30,6 +30,10 @@
 //261207  v1.09
 //센서 이상 LOW / HIGH 분리 : LOW (250mV 이하) LED 500ms 점멸 , HIGH (4.97V 이상) LED 1초 점멸
 //레지스터 16 = LOW 비트 , 17 = HIGH 비트 (6 번 bit0~4 는 LOW|HIGH 그대로)
+//261207  v1.10
+//센서 이상 LOW 기준 1V 이하
+//전원 ON 후 30초 초기화 (영점 체크) , 마지막 5초(25~30초) raw 평균을 영점으로
+//레지스터 18 = 초기화중(1) , 19 = 남은 시간(초)
 
 #define F_CPU 16000000UL
 
@@ -95,7 +99,10 @@ uint8_t  bLedMode=LED_MODE_AUTO;
 uint8_t  bLedManual=0;
 uint8_t  bSaveFg=0;
 uint8_t  bCmd=CMD_NONE,bCmdFg=0;
-uint8_t  bPowerOnCnt=0,bPowerOnFg=0;
+uint16_t wPowerOnCnt=0;			//x100ms 전원 ON 후 경과
+uint8_t  bPowerOnFg=0;				//0 = 초기화중 (영점 체크) , 1 = 완료
+uint32_t lZeroSum[CH_NUM]={0,};		//마지막 5초 raw 합
+uint8_t  bZeroSumCnt=0;
 
 //id
 uint8_t bBoardId=0;
@@ -289,6 +296,8 @@ int main(void)
 	fcIdCheck();
 
 	MDregister[M_FW_VERSION] = FW_VERSION;
+	MDregister[M_INIT]        = 1;						//초기화중
+	MDregister[M_INIT_REMAIN] = POWERON_ZERO_TIME / 10;
 
 	wdt_enable(WDTO_1S);
 	sei();
@@ -322,11 +331,13 @@ int main(void)
 			//전원 투입 영점
 			if(bPowerOnFg==0)
 			{
-				if(++bPowerOnCnt >= POWERON_ZERO_TIME)
+				if(++wPowerOnCnt >= POWERON_ZERO_TIME)	//30초
 				{
 					fcPowerOnZero();
 					bPowerOnFg = 1;
 				}
+				MDregister[M_INIT]        = (bPowerOnFg==0) ? 1 : 0;
+				MDregister[M_INIT_REMAIN] = (bPowerOnFg==0) ? ((POWERON_ZERO_TIME - wPowerOnCnt + 9) / 10) : 0;
 			}
 
 			//통신 끊김 체크
@@ -463,6 +474,13 @@ void fcLoadCell(void)
 	for(ch=0;ch<CH_NUM;ch++)	raw[ch] = lADC_Buf[ch];
 	sei();
 
+	//초기화 마지막 5초 (25~30초) raw 합산 -> 영점 평균
+	if((bPowerOnFg==0) && (wPowerOnCnt >= (POWERON_ZERO_TIME - ZERO_AVG_TIME)) && (bZeroSumCnt < 255))
+	{
+		for(ch=0;ch<CH_NUM;ch++)	lZeroSum[ch] += raw[ch];
+		bZeroSumCnt++;
+	}
+
 	for(ch=0;ch<CH_NUM;ch++)
 	{
 		bit = 1<<ch;
@@ -543,8 +561,8 @@ void fcLoadCell(void)
 	fcStLedControl();		//감지 결과를 LED 에 바로 반영
 }
 
-//전원 투입 영점 교정 (무부하 가정)
-// ZERO_ERR_CHECK = 0  -> 범위 제한 없이 현재값 영점 저장
+//전원 투입 영점 교정 (무부하 가정) : 전원 ON 30초 후 , 마지막 5초(25~30초) 평균을 영점으로
+// ZERO_ERR_CHECK = 0  -> 범위 제한 없이 평균값 영점 저장
 // 저장 영점 없음      -> 현재값 영점 저장
 // 저장 영점 ±범위 이내 -> 현재값 영점 저장
 // 범위 밖            -> 영점 에러 (무게는 저장 영점 기준으로 송신 , 저장 영점 유지)
@@ -552,6 +570,7 @@ void fcPowerOnZero(void)
 {
 	uint8_t ch,bit;
 	int32_t diff,w;
+	uint16_t avg;
 
 	for(ch=0;ch<CH_NUM;ch++)
 	{
@@ -559,23 +578,27 @@ void fcPowerOnZero(void)
 
 		if(bSensorErr & bit)	continue;	//센서 이상 채널은 교정 안함
 
+		//초기화 마지막 5초 평균 (없으면 현재 이동평균)
+		if(bZeroSumCnt)	avg = (uint16_t)(lZeroSum[ch] / bZeroSumCnt);
+		else			avg = wRaw[ch];
+
 #if ZERO_ERR_CHECK
 		if((wZero[ch]==ZERO_UNSET_L) || (wZero[ch]==ZERO_UNSET_H))	//처음 교정
 		{
-			wZero[ch] = wRaw[ch];
+			wZero[ch] = avg;
 			bSaveFg |= SAVE_ZERO;
 			continue;
 		}
 
 		//저장 영점과 차이 -> 무게 환산
-		diff = (int32_t)wRaw[ch] - (int32_t)wZero[ch];
+		diff = (int32_t)avg - (int32_t)wZero[ch];
 		if(lSpan[ch])	w = (diff * SPAN_REF_WEIGHT) / lSpan[ch];
 		else			w = 0;
 		if(w < 0)		w = -w;
 
 		if(w <= ZERO_ERR_RANGE)
 		{
-			wZero[ch] = wRaw[ch];
+			wZero[ch] = avg;
 			bZeroErr &= ~bit;
 			bSaveFg |= SAVE_ZERO;
 		}
@@ -585,7 +608,7 @@ void fcPowerOnZero(void)
 		}
 #else
 		(void)diff;	(void)w;
-		wZero[ch] = wRaw[ch];				//범위 검사 없이 현재값을 영점으로
+		wZero[ch] = avg;				//범위 검사 없이 5초 평균값을 영점으로
 		bZeroErr &= ~bit;
 		bSaveFg |= SAVE_ZERO;
 #endif

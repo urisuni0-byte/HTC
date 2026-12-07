@@ -12,11 +12,12 @@
 //261127 감지(LED)는 300ms 평균으로 빠르게 판단
 //261127 센서 이상 아래쪽 기준 50mV 이하 (기존 ADC 5 = 약 24mV)
 //261207 센서 이상 LOW(250mV 이하, LED 500ms 점멸) / HIGH(4.97V 이상, LED 1초 점멸) 분리
+//261207 센서 이상 LOW 1V 이하 , 전원 ON 후 30초 초기화 (마지막 5초 평균 = 영점) , 초기화 상태 레지스터 18/19
 
 #ifndef DEFINE_H_
 #define DEFINE_H_
 
-#define			FW_VERSION			109		//v1.09
+#define			FW_VERSION			110		//v1.10
 
 //================================================================
 // 포트 (회로도 SVROCB_V1 기준)
@@ -61,8 +62,8 @@
 #define			DETECT_FILTER_NUM	3		//100ms x 3 = 300ms 평균 (감지/LED 판단 , 1~FILTER_NUM)
 
 //센서 이상 LOW / HIGH 로 구분
-#define			SENSOR_ERR_LOW_MV	250		//LOW  에러 : ADC 입력 250mV 이하 (단선/0V 포화) -> 스테이션 LED 500ms 점멸
-#define			RAW_ERR_LOW			((SENSOR_ERR_LOW_MV*1024UL*ADC_AVG_CNT)/5000UL)	//250mV -> raw 2560 (ADC 약 51)
+#define			SENSOR_ERR_LOW_MV	1000	//LOW  에러 : ADC 입력 1V 이하 (단선/0V 포화/무부하 전압 부족) -> 스테이션 LED 500ms 점멸
+#define			RAW_ERR_LOW			((SENSOR_ERR_LOW_MV*1024UL*ADC_AVG_CNT)/5000UL)	//1V -> raw 10240 (ADC 약 205)
 #define			RAW_ERR_HIGH		(1018UL*ADC_AVG_CNT)	//HIGH 에러 : ADC 1018 이상 (약 4.97V , 5V 포화) -> 스테이션 LED 1초 점멸
 #define			SENSOR_ERR_TIME		10		//x100ms = 1초 연속이면 에러 판단/해제
 
@@ -86,8 +87,9 @@
 // ZERO_ERR_CHECK = 1 : 저장 영점 기준 ±ZERO_ERR_RANGE 이내 -> 현재값을 새 영점으로 EEPROM 저장
 // 범위 밖 -> 영점 에러 : 해당 채널 LED 점멸 , 무게는 저장 영점 기준으로 계속 송신 , 저장 영점은 그대로 유지
 //          해제 : 무부하로 다시 전원 ON , 또는 메인보드 영점 명령(CMD 1~5, 9)
-#define			POWERON_ZERO_TIME	30		//x100ms = 3초 후 실행 (이동평균 안정 대기)
-#define			ZERO_ERR_CHECK		0		//0 = 범위 검사 안함 (전원 ON 마다 무조건 현재값을 영점으로) , 1 = 검사 (범위 밖이면 영점 에러)
+#define			POWERON_ZERO_TIME	300		//x100ms = 30초 : 전원 ON 후 영점 체크(초기화) 시간
+#define			ZERO_AVG_TIME		50		//x100ms = 5초  : 초기화 마지막 5초(25~30초) 평균을 영점으로
+#define			ZERO_ERR_CHECK		0		//0 = 범위 검사 안함 (전원 ON 마다 무조건 마지막 5초 평균값을 영점으로) , 1 = 검사 (범위 밖이면 영점 에러)
 #define			ZERO_ERR_RANGE		50		//±5.0g (ZERO_ERR_CHECK = 1 일때만 사용)
 #define			ZERO_UNSET_L		0x0000	//EEPROM 영점 미설정 값
 #define			ZERO_UNSET_H		0xFFFF
@@ -123,8 +125,10 @@
 #define			M_FW_VERSION		9
 #define			M_RAW1				10		//10~14 raw (0~51150)
 #define			M_ZERO_ERR			15		//bit0~4 전원 투입 영점 에러
-#define			M_ERR_LOW			16		//bit0~4 센서 이상 LOW  (250mV 이하)
+#define			M_ERR_LOW			16		//bit0~4 센서 이상 LOW  (1V 이하)
 #define			M_ERR_HIGH			17		//bit0~4 센서 이상 HIGH (4.97V 이상)
+#define			M_INIT				18		//1 = 초기화중 (전원 ON 후 30초 영점 체크) , 0 = 완료
+#define			M_INIT_REMAIN		19		//초기화 남은 시간 (초)
 
 #define			M_LED_MODE			20		//쓰기 0 = AUTO, 1 = MANUAL
 #define			M_LED_MANUAL		21		//쓰기 bit0~4 스테이션 LED (MANUAL)

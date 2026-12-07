@@ -10,7 +10,10 @@
 #ifndef DEFINE_H_
 #define DEFINE_H_
 
-#define			FW_VERSION			102		//v1.02
+#define			FW_VERSION			103		//v1.03
+
+#define			INIT_TIME			30		//초 : 전원 ON 후 초기화 시간 ($INITIALIZE 송신)
+#define			INIT_SEND_TIME		1000	//ms : 초기화중 $INITIALIZE 송신 주기
 
 //================================================================
 // 포트  *** 메인보드 회로도가 없어서 임의로 정함. 회로도에 맞게 수정 ***
@@ -52,7 +55,7 @@
 #define			MB_TX_SIZE			32
 
 #define			POLL_REG_START		0		//주기 읽기 : 0~15 (무게, 감지, 에러, ID, FW, raw, 영점 에러)
-#define			POLL_REG_NUM		16		//0~15 (15 = 영점 에러)
+#define			POLL_REG_NUM		20		//0~19 (15 = 영점 에러 , 18/19 = 초기화 상태)
 
 //SVROCB 레지스터 (SVROCB_FW/define.h 와 동일)
 #define			S_WEIGHT1			0		//0~4 무게 0.1g
@@ -62,6 +65,8 @@
 #define			S_FW_VERSION		9
 #define			S_RAW1				10		//10~14 raw (ADC x 50)
 #define			S_ZERO_ERR			15		//bit0~4 전원 투입 영점 에러
+#define			S_INIT				18		//1 = 로드셀 보드 초기화중 (전원 ON 후 30초 영점 체크)
+#define			S_INIT_REMAIN		19		//초기화 남은 시간 (초)
 #define			S_LED_MODE			20
 #define			S_LED_MANUAL		21
 #define			S_DETECT_ON			22
